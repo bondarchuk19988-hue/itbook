@@ -3,19 +3,29 @@ import { query } from '../../shared/db.js';
 const FIELDS = `id, name, capacity, floor, description,
   photo_path AS "photoUrl", is_active AS "isActive", created_at AS "createdAt"`;
 
-// ═══════════════════════════════════════════════════════════════════
-// TODO(день 5): ПОИСК И ФИЛЬТРЫ
-// Сделай findAll({ q, capacity, floor }) - все параметры опциональны:
-//   q        -> name ILIKE '%'||$n||'%' OR description ILIKE ... (регистронезависимо)
-//   capacity -> capacity >= $n
-//   floor    -> floor = $n
-// Условия собирай в массив conditions, значения - в массив params,
-// нумерацию $n строй по индексу: `capacity >= $${params.length}`.
-// is_active = true - ВСЕГДА. Только параметризованные запросы:
-// конкатенация значений в SQL = инъекция (проверит тест stage4).
-// ═══════════════════════════════════════════════════════════════════
-export async function findAll(/* filters */) {
-  const { rows } = await query(`SELECT ${FIELDS} FROM rooms WHERE is_active = true ORDER BY id`);
+export async function findAll(filters = {}) {
+  const conditions = ['is_active = true'];
+  const params = [];
+  let paramIndex = 1;
+
+  if (filters.q && filters.q.length > 0) {
+    conditions.push(`(name ILIKE $${paramIndex} OR description ILIKE $${paramIndex})`);
+    params.push(`%${filters.q}%`);
+    paramIndex++;
+  }
+  if (filters.capacity !== undefined) {
+    conditions.push(`capacity >= $${paramIndex}`);
+    params.push(filters.capacity);
+    paramIndex++;
+  }
+  if (filters.floor !== undefined) {
+    conditions.push(`floor = $${paramIndex}`);
+    params.push(filters.floor);
+    paramIndex++;
+  }
+
+  const sql = `SELECT ${FIELDS} FROM rooms WHERE ${conditions.join(' AND ')} ORDER BY id`;
+  const { rows } = await query(sql, params);
   return rows;
 }
 

@@ -2,14 +2,11 @@ import { AppError } from '../../shared/errors.js';
 import { fail, asText, asInt } from '../../shared/validate.js';
 import * as repo from './repo.js';
 
-// ═══════════════════════════════════════════════════════════════════
-// TODO(день 5): передай фильтры в repo.findAll({ q, capacity, floor }).
-// q - необязательная строка (trim, <=100 символов);
-// capacity и floor - если пришли, провалидируй asInt(..., { min: 0 }).
-// Невалидные числа -> 400 (проверит stage4: capacity=abc).
-// ═══════════════════════════════════════════════════════════════════
 export async function list(filters) {
-  return repo.findAll();
+  const q = filters.q !== undefined ? asText(filters.q, 'q', { min: 0, max: 100 }) : undefined;
+  const capacity = filters.capacity !== undefined ? asInt(filters.capacity, 'capacity', { min: 0 }) : undefined;
+  const floor = filters.floor !== undefined ? asInt(filters.floor, 'floor', { min: 0 }) : undefined;
+  return repo.findAll({ q: q && q.length > 0 ? q : undefined, capacity, floor });
 }
 
 export async function getById(id) {
@@ -45,16 +42,10 @@ export async function remove(id) {
   return repo.setActive(id, false);
 }
 
-// ═══════════════════════════════════════════════════════════════════
-// TODO(день 2): ЗАГРУЗКА ФОТО (модификация модуля - ПК 5.3)
-// Роут и repo.updatePhoto уже готовы. multer настраиваешь в
-// shared/middleware/upload.js (см. TODO там). Шаги здесь:
-//   1. await getById(id) - комната существует и активна (иначе 404).
-//   2. if (!file) fail('Файл не передан (поле photo)') -> 400.
-//   3. const photoUrl = `/uploads/${file.filename}`;
-//   4. await repo.updatePhoto(id, photoUrl);
-//   5. return { photoUrl };
-// ═══════════════════════════════════════════════════════════════════
 export async function addPhoto(id, file) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'Загрузка фото не реализована (день 2)');
+  await getById(id);
+  if (!file) throw new AppError(400, 'VALIDATION', 'Файл не передан (поле photo)');
+  const photoUrl = `/uploads/${file.filename}`;
+  await repo.updatePhoto(id, photoUrl);
+  return { photoUrl };
 }
